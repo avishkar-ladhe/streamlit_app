@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Team To-Do app: local Delta tables and Spark artifacts
+data/
+metastore_db/
+spark-warehouse/
+derby.log

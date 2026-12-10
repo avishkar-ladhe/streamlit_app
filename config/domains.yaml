@@ -1,0 +1,46 @@
+# Domains and the teams working inside them.
+# Edit this file to add/rename domains or teams; the app reads it on startup.
+# `key` values are stored in the database, so avoid renaming them once tasks exist.
+
+domains:
+  - key: data_engineering
+    name: Data Engineering
+    icon: "🛠️"
+    description: Pipelines, ingestion and the data platform.
+    teams:
+      - key: ingestion
+        name: Ingestion
+      - key: platform
+        name: Platform
+      - key: data_quality
+        name: Data Quality
+
+  - key: analytics
+    name: Analytics
+    icon: "📊"
+    description: Reporting, dashboards and business insights.
+    teams:
+      - key: bi_reporting
+        name: BI Reporting
+      - key: product_analytics
+        name: Product Analytics
+
+  - key: machine_learning
+    name: Machine Learning
+    icon: "🤖"
+    description: Model development, MLOps and experimentation.
+    teams:
+      - key: modeling
+        name: Modeling
+      - key: mlops
+        name: MLOps
+
+  - key: operations
+    name: Operations
+    icon: "⚙️"
+    description: Support, infrastructure and release management.
+    teams:
+      - key: support
+        name: Support
+      - key: release
+        name: Release Management
