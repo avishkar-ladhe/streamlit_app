@@ -5,7 +5,7 @@
 
 ## 2. Problem Statement
 Teams working across shared domains often track tasks in ad-hoc spreadsheets or chat threads, which leads to:
-- **Overwritten edits** when two teammates update the same task simultaneously.
+- **Overwritten edits** when two or more teammates update the same task simultaneously.
 - **No historical visibility** once tasks are completed or removed from active boards.
 - **No accountability** for who changed a task's status, assignee, or due date and when.
 - **Fragmented navigation** when multiple teams share a single organization or workspace.
