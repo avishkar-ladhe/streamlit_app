@@ -1,92 +1,84 @@
-# Detailed Design — Team To-Do App
+# Design System & Visual Style (`design.md`)
 
-## 1. User Flows & Wireframes
+## 1. Design Principles
+1. **Clarity over clutter:** A team board should be scannable in seconds. Keep dense task tables airy with clear visual hierarchy and zero decorative noise.
+2. **Status at a glance:** Use consistent semantic colors and subtle icons so blocked, urgent, and overdue work stand out immediately.
+3. **Zero-friction flow:** Maximum 2 clicks from landing on the app to editing your team's tasks (`Home` → `Open →` → `Select team`).
+4. **Explicit state & feedback:** Because PySpark/Delta writes take 1–3 seconds, always communicate loading, saving, saved, and conflict states clearly via spinners, toasts, and banners.
+5. **Safe collaboration:** Conflict resolution panels must clearly separate *Your value* from *Teammate's latest value* so users never guess which button overwrites what.
 
-### Flow 1: Home → Team Board (Phase 1)
-1. User opens `/` (`views/home.py`).
-2. App renders a 3-column grid of **Domain Cards** loaded from `config/domains.yaml` enriched with live counts (`teams`, `open`, `blocked`, `done (7d)`).
-3. User clicks **Open →** on a domain card → `st.session_state["domain"]` is set and app navigates to `/board?domain=<domain_key>`.
-4. On `/board` (`views/team_board.py`), user picks their team from the **Your team** dropdown → URL updates to `?domain=<domain_key>&team=<team_key>`.
-5. Board displays 4 status KPI metrics (`To Do`, `In Progress`, `Blocked`, `Done (last 7d)`) and the team's task table sorted by:
-   - Status urgency (`Blocked` → `In Progress` → `To Do` → `Done`)
-   - Priority (`Critical` → `High` → `Medium` → `Low`)
-   - Due date (`NULLS LAST`)
+## 2. Overall Visual Style
+- **Aesthetic:** Clean, modern productivity workspace (inspired by Linear / Notion / GitHub Projects) adapted for Streamlit's wide layout.
+- **Layout:** `layout="wide"` with a clean left sidebar for navigation (`Domains`, `Team Board`, `History`) and session identity.
+- **Card Grid (Home):** 3-column bordered cards (`st.container(border=True)`) with domain icon, title, short description, inline status summary, and a full-width primary action button.
+- **Board Workspace:** Top utility bar (Domain heading, `Your team` dropdown, `Refresh`, `← All domains`), followed by a 4-column KPI strip (`To Do`, `In Progress`, `Blocked`, `Done (7d)`), and a full-width task table/editor.
+- **Borders & Elevation:** Subtle 1 px borders (`#E2E8F0` light / `#334155` dark) instead of heavy drop shadows; rounded corners (`8px` cards, `6px` buttons/inputs).
 
-### Flow 2: Identity, Add Task & Inline Edit (Phase 2)
-1. Sidebar (or top banner) prompts for **Your name / email** once per session (`st.session_state["user"]`). Editing and adding tasks require a non-empty name.
-2. **Add task** expander/form above the board accepts: `Title` (required), `Description`, `Assignee`, `Status` (default `To Do`), `Priority` (default `Medium`), `Due date`.
-3. Task table uses `st.data_editor` with editable columns (`title`, `description`, `assignee`, `status`, `priority`, `due_date`, plus an `Archive` checkbox) and read-only metadata (`updated_by`, `updated_at`).
-4. User clicks **Save changes** → service diffs edited DataFrame against the session's base snapshot → repository writes via Delta `MERGE INTO` and appends `todo_task_log` rows → cache cleared → board reloads.
+## 3. Color Palette
 
-### Flow 3: Concurrent Edits & Conflict Resolution (Phase 3)
-1. When the board loads, a **base snapshot** (`dict[task_id, RowSnapshot]` including `version`) is stored in `st.session_state`.
-2. On **Save changes**, only fields where `edited_value != base_value` are considered changed by this user.
-3. For each modified task, the repository fetches the **latest row** from `todo_tasks`:
-   - If `latest.field == base.field`: safe to apply (`edited_value`).
-   - If `latest.field == edited_value`: already matches (no-op).
-   - If `latest.field != base.field` and `latest.field != edited_value`: **conflict**.
-4. Non-conflicting fields are written immediately with `MERGE INTO ... WHEN MATCHED AND t.version = :read_version THEN UPDATE SET ..., version = t.version + 1`.
-5. If 0 rows matched or Delta raises `ConcurrentModificationException`, re-read and retry up to 3 times.
-6. Conflicting fields are **not** overwritten; they are logged as `action = 'CONFLICT'` and displayed in a conflict panel showing `Field`, `Your value`, `Latest value (by <user>)` with **Keep mine** / **Keep theirs** buttons.
-
-### Flow 4: History & Audit Trail (Phase 4)
-1. User navigates to **History** (`views/history.py`).
-2. Filters: Domain, Team, Status (including `Done` and `Archived`), Assignee, Completed date range.
-3. Selecting a task opens its full chronological audit log from `todo_task_log`.
-4. **Export CSV** button downloads the filtered result set.
-
-## 2. Data Model (Delta Lake — 2 Tables)
-
-### Table 1: `todo_tasks`
-Partitioned by `domain`, with `delta.enableChangeDataFeed = true`.
-
-| Column | Type | Nullable | Description |
+### Core Surfaces & Neutrals
+| Token | Light Mode | Dark Mode | Usage |
 |---|---|---|---|
-| `task_id` | `STRING` | No | UUID v4 primary key |
-| `domain` | `STRING` | No | Domain key from `config/domains.yaml` (partition column) |
-| `team` | `STRING` | No | Team key from `config/domains.yaml` |
-| `title` | `STRING` | No | Short task summary |
-| `description` | `STRING` | Yes | Detailed task notes |
-| `assignee` | `STRING` | Yes | Person responsible |
-| `status` | `STRING` | No | `To Do` \| `In Progress` \| `Blocked` \| `Done` |
-| `priority` | `STRING` | No | `Low` \| `Medium` \| `High` \| `Critical` |
-| `due_date` | `DATE` | Yes | Target completion date |
-| `created_by` | `STRING` | No | Creator name/email |
-| `created_at` | `TIMESTAMP` | No | Creation time (UTC) |
-| `updated_by` | `STRING` | No | Last editor name/email |
-| `updated_at` | `TIMESTAMP` | No | Last update time (UTC) |
-| `completed_at` | `TIMESTAMP` | Yes | Set when status → `Done`; cleared if reopened |
-| `is_archived` | `BOOLEAN` | No | Soft-delete flag (default `false`) |
-| `version` | `INT` | No | Starts at `1`; incremented by 1 on every update |
+| `bg-primary` | `#FFFFFF` | `#0F172A` | Main canvas background |
+| `bg-secondary` | `#F8FAFC` | `#1E293B` | Sidebar, cards, KPI containers |
+| `border-subtle` | `#E2E8F0` | `#334155` | Card borders, table gridlines, dividers |
+| `text-primary` | `#0F172A` | `#F8FAFC` | Headings, task titles, primary values |
+| `text-secondary` | `#475569` | `#94A3B8` | Descriptions, captions, timestamps |
 
-### Table 2: `todo_task_log`
-Append-only audit trail, partitioned by `domain`. One row per insert or per changed field.
+### Brand & Interactive Accents
+| Token | Hex | Usage |
+|---|---|---|
+| `brand-primary` | `#2563EB` | Primary buttons (`Open →`, `Save changes`, `Add task`), active links |
+| `brand-hover` | `#1D4ED8` | Primary button hover state |
+| `brand-soft` | `#EFF6FF` | Active selection highlight, info callouts |
 
-| Column | Type | Nullable | Description |
+### Semantic Status Colors
+| Status | Badge / Accent | Soft Background | Icon |
 |---|---|---|---|
-| `log_id` | `STRING` | No | UUID v4 |
-| `task_id` | `STRING` | No | References `todo_tasks.task_id` |
-| `domain` | `STRING` | No | Domain key (partition column) |
-| `team` | `STRING` | No | Team key |
-| `action` | `STRING` | No | `INSERT` \| `UPDATE` \| `ARCHIVE` \| `CONFLICT` |
-| `field_name` | `STRING` | Yes | Column name (`NULL` for `INSERT`) |
-| `old_value` | `STRING` | Yes | Previous value serialized as string |
-| `new_value` | `STRING` | Yes | New value serialized as string (for `INSERT`: title) |
-| `changed_by` | `STRING` | No | User who made/attempted the change |
-| `changed_at` | `TIMESTAMP` | No | Event time (UTC) |
-| `version_after` | `INT` | Yes | Task `version` after the write (`NULL` for unresolved conflict) |
+| **To Do** | `#64748B` (Slate) | `#F1F5F9` | ⚪ |
+| **In Progress** | `#2563EB` (Blue) | `#EFF6FF` | 🔵 |
+| **Blocked** | `#DC2626` (Red) | `#FEF2F2` | 🔴 |
+| **Done** | `#16A34A` (Green) | `#F0FDF4` | 🟢 |
 
-## 3. Caching & Refresh Strategy
-- `get_repository()` — `@st.cache_resource` (lives for the Streamlit server process; warms Spark + ensures tables exist).
-- `cached_domains()` — `@st.cache_data(ttl=60)` (reloads YAML within 1 minute of edits).
-- `cached_domain_summary()` & `cached_board_tasks()` — `@st.cache_data(ttl=15)`, explicitly cleared via `clear_data_cache()` on Refresh and after every write.
-- In Phase 3, the board view will be wrapped in `@st.fragment(run_every="30s")` (paused while unsaved edits exist) so users see teammates' changes automatically.
+### Priority Colors
+| Priority | Accent | Icon |
+|---|---|---|
+| **Low** | `#64748B` (Muted Slate) | ▫️ |
+| **Medium** | `#D97706` (Amber) | 🔸 |
+| **High** | `#EA580C` (Orange) | 🔶 |
+| **Critical** | `#B91C1C` (Deep Red) | 🚨 |
 
-## 4. Configuration (`config/domains.yaml` & Env Vars)
-- `domains.yaml` defines `key` (immutable DB identifier), `name`, `icon`, `description`, and `teams` (`key`, `name`).
-- Environment variables:
-  - `SPARK_MODE`: `local` (default) | `databricks`
-  - `TODO_DATA_DIR`: local Delta path (default `./data`)
-  - `TODO_CATALOG`: Unity Catalog name (default `workspace`)
-  - `TODO_SCHEMA`: schema name (default `todo_app`)
-  - `TODO_DONE_VISIBLE_DAYS`: days Done tasks stay on the active board (default `7`)
+### Feedback & Concurrency States
+| State | Color | Usage |
+|---|---|---|
+| **Success** | `#16A34A` | Task added, changes saved, merge succeeded |
+| **Warning / Conflict** | `#D97706` | Field-level edit conflict requiring *Keep mine / Keep theirs* |
+| **Error** | `#DC2626` | Validation failure, Spark/Delta write failure |
+
+## 4. Typography
+- **Font Family:**
+  - Primary UI: `"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` (Streamlit default sans-serif stack).
+  - Monospace (IDs, timestamps, version numbers, SQL/table refs): `"JetBrains Mono", "Fira Code", ui-monospace, monospace`.
+- **Type Scale:**
+  | Element | Size | Weight | Usage |
+  |---|---|---|---|
+  | Page Title (`st.title`) | `2.0rem` (32 px) | 700 | `✅ Team To-Do`, Domain heading |
+  | Section / Card Title (`st.subheader`) | `1.25rem` (20 px) | 600 | Domain card titles, Add Task / Conflict headers |
+  | KPI Value (`st.metric`) | `1.75rem` (28 px) | 600 | Board status counts |
+  | Body / Table Cell | `0.95rem` (15 px) | 400 | Task titles, descriptions, dropdowns |
+  | Caption / Metadata (`st.caption`) | `0.80rem` (13 px) | 400 | Descriptions, UTC timestamps, `updated_by` |
+
+## 5. Component & Spacing Guidelines
+- **Grid & Spacing:** Base unit `8px`; card padding `16px`; vertical section gap `16–24px`.
+- **Table Column Proportions:**
+  - `Task` (medium), `Description` (large), `Assignee` / `Status` / `Priority` / `Due` (compact fixed widths), `Last updated by` & `Updated (UTC)` (muted, read-only).
+- **Empty States:** Always show a helpful prompt (e.g., `"Select your team to see its to-do list."` or `"No tasks yet for this team — add one above."`) rather than a blank table.
+- **Streamlit Theme Config (optional `.streamlit/config.toml`):**
+  ```toml
+  [theme]
+  primaryColor = "#2563EB"
+  backgroundColor = "#FFFFFF"
+  secondaryBackgroundColor = "#F8FAFC"
+  textColor = "#0F172A"
+  font = "sans serif"
+  ```
